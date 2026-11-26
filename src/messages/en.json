@@ -1104,6 +1104,21 @@
     "contextChip": "Planning around {name}",
     "reference": "Your reference",
     "phoneHint": "optional",
-    "lastNameHint": "optional"
+    "lastNameHint": "optional",
+    "budgetTitle": "Your budget per person",
+    "budgetSub": "A guide price, excluding international flights.",
+    "tripPrivate": "Couple",
+    "tripFamily": "Family",
+    "tripHoneymoon": "Honeymoon",
+    "tripGroup": "Group of friends",
+    "budgetBandLabel": "Roughly what level?",
+    "tripTypeLabel": "And how are you travelling?",
+    "budgetBackpacker": "Simple and comfortable",
+    "budgetMid": "Mid-range",
+    "budgetLuxury": "Luxury",
+    "budgetUltra": "The very best",
+    "tripAdventure": "Something more active",
+    "saved": "Saved",
+    "saveRetry": "We will save this with your next answer."
   }
 }

@@ -1106,6 +1106,21 @@
     "contextChip": "Pianificato attorno a {name}",
     "reference": "Il tuo riferimento",
     "phoneHint": "opzionale",
-    "lastNameHint": "opzionale"
+    "lastNameHint": "opzionale",
+    "budgetTitle": "Il tuo budget a persona",
+    "budgetSub": "Un prezzo indicativo, esclusi i voli internazionali.",
+    "tripPrivate": "In coppia",
+    "tripFamily": "Famiglia",
+    "tripHoneymoon": "Luna di miele",
+    "tripGroup": "Gruppo di amici",
+    "budgetBandLabel": "Più o meno che livello?",
+    "tripTypeLabel": "E come viaggiate?",
+    "budgetBackpacker": "Semplice e confortevole",
+    "budgetMid": "Fascia media",
+    "budgetLuxury": "Lusso",
+    "budgetUltra": "Il meglio del meglio",
+    "tripAdventure": "Qualcosa di più attivo",
+    "saved": "Salvato",
+    "saveRetry": "Lo salveremo con la tua prossima risposta."
   }
 }

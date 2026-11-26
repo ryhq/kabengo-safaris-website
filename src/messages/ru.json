@@ -1104,6 +1104,21 @@
     "contextChip": "Планируем вокруг {name}",
     "reference": "Ваш номер обращения",
     "phoneHint": "необязательный",
-    "lastNameHint": "необязательный"
+    "lastNameHint": "необязательный",
+    "budgetTitle": "Ваш бюджет на человека",
+    "budgetSub": "Стоимость путеводителя, за исключением международных рейсов.",
+    "tripPrivate": "Пара",
+    "tripFamily": "Семья",
+    "tripHoneymoon": "Медовый месяц",
+    "tripGroup": "Группа друзей",
+    "budgetBandLabel": "Примерно какой уровень?",
+    "tripTypeLabel": "И как вы путешествуете?",
+    "budgetBackpacker": "Просто и комфортно",
+    "budgetMid": "Средний уровень",
+    "budgetLuxury": "Люкс",
+    "budgetUltra": "Самое лучшее",
+    "tripAdventure": "Что-то более активное",
+    "saved": "Сохранено",
+    "saveRetry": "Мы сохраним это вместе со следующим ответом."
   }
 }

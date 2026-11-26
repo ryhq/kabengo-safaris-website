@@ -1106,6 +1106,21 @@
     "contextChip": "Rund um {name} geplant",
     "reference": "Ihre Referenznummer",
     "phoneHint": "fakultativ",
-    "lastNameHint": "fakultativ"
+    "lastNameHint": "fakultativ",
+    "budgetTitle": "Ihr Budget pro Person",
+    "budgetSub": "Ein Richtpreis, ohne internationale Flüge.",
+    "tripPrivate": "Paar",
+    "tripFamily": "Familie",
+    "tripHoneymoon": "Flitterwochen",
+    "tripGroup": "Freundesgruppe",
+    "budgetBandLabel": "Ungefähr welches Niveau?",
+    "tripTypeLabel": "Und wie reisen Sie?",
+    "budgetBackpacker": "Einfach und bequem",
+    "budgetMid": "Mittelklasse",
+    "budgetLuxury": "Luxus",
+    "budgetUltra": "Das Allerbeste",
+    "tripAdventure": "Etwas aktiver",
+    "saved": "Gespeichert",
+    "saveRetry": "Wir speichern das mit Ihrer nächsten Antwort."
   }
 }

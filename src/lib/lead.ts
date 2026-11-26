@@ -6,14 +6,19 @@
  * that they had been interested. So the first step writes the lead down, and every step after
  * it appends.
  *
- * Three rules hold this together:
+ * Four rules hold this together:
  *
+ * - **Nothing here is ever awaited by the UI except the final send.** The form must feel local.
+ *   A visitor who types their email and taps Next moves to the next question immediately; the
+ *   write happens behind them. A spinner between steps would make a four-step form feel like
+ *   four page loads.
  * - **A failed save never blocks the visitor.** The form is the business; the save is
  *   bookkeeping. If the network drops on step 3 the visitor carries on to step 4 and the
  *   answers travel with the next call, because every call sends the whole shape rather than
- *   only what changed.
+ *   only what changed. That is also what lets a late edit on an earlier step simply overwrite.
  * - **The token is the lead.** It comes back from the first save and is kept for the session,
- *   so a refresh resumes instead of starting a second lead.
+ *   so a refresh resumes instead of starting a second lead. Saves made before it arrives wait
+ *   for it rather than racing it, which is the only way to avoid creating two leads.
  * - **Nothing here decides what the visitor sees.** Errors are returned, never thrown.
  */
 
@@ -110,45 +115,123 @@ function body(fields: LeadFields): Record<string, unknown> {
 }
 
 /**
- * Write the lead down. Call it as soon as there is a name and an email, and not before.
+ * In flight, so that nothing started twice and nothing appends to a lead that does not exist.
  *
- * <p>Returns ok even when the server could not be reached, because the visitor has done
- * nothing wrong and the next step will carry the same answers again.
+ * React can run an effect twice in development, a visitor can double-tap Next, and an autosave
+ * can fire while the first write is still travelling. All three end in two leads unless the
+ * very first call is the one everything else waits behind.
  */
-export async function startLead(fields: LeadFields): Promise<LeadResult> {
+let starting: Promise<string | null> | null = null;
+
+/** The newest answers waiting to go up, and whether a write is already on its way. */
+let queued: LeadFields | null = null;
+let flushing = false;
+
+/** Told after every attempt, so the page can show a quiet "saved" without asking. */
+type SaveListener = (state: "saving" | "saved" | "failed") => void;
+let listener: SaveListener | null = null;
+
+export function onLeadSave(fn: SaveListener | null): void {
+  listener = fn;
+}
+
+function announce(state: "saving" | "saved" | "failed"): void {
   try {
-    const res = await apiClient.post("/public/booking-inquiries/draft", {
-      ...body(fields),
-      attribution: getAttribution(),
-    });
-    const token = res.data?.draftToken as string | undefined;
-    if (token) writeToken(token);
-    return { ok: true, code: res.data?.code };
-  } catch (err) {
-    console.error("[lead] Could not start the lead:", err);
-    return { ok: false };
+    listener?.(state);
+  } catch {
+    /* A listener that throws must not take the save down with it. */
   }
 }
 
 /**
- * Add what they have just answered.
+ * Write the lead down, once, however many times this is called.
  *
- * <p>Silently does nothing when there is no token - the first step failed to save, the answers
- * are still in the page, and they will go up with the final call instead.
+ * <p>Returns the token so callers can wait for it; everything after the first step does.
  */
-export async function appendToLead(fields: LeadFields): Promise<LeadResult> {
-  const token = readToken();
-  if (!token) return { ok: false };
+export async function startLead(fields: LeadFields): Promise<string | null> {
+  const existing = readToken();
+  if (existing) return existing;
+  if (starting) return starting;
+
+  starting = (async () => {
+    try {
+      const res = await apiClient.post("/public/booking-inquiries/draft", {
+        ...body(fields),
+        attribution: getAttribution(),
+      });
+      const token = res.data?.draftToken as string | undefined;
+      if (token) writeToken(token);
+      lastCode = res.data?.code ?? lastCode;
+      announce("saved");
+      return token ?? null;
+    } catch (err) {
+      console.error("[lead] Could not start the lead:", err);
+      announce("failed");
+      /*
+       * Cleared so a later step can try again. The alternative - remembering the failure - is a
+       * visitor whose connection dropped for one second silently never reaching us at all.
+       */
+      starting = null;
+      return null;
+    }
+  })();
+
+  return starting;
+}
+
+/** The reference the server allocated, once it has. */
+let lastCode: string | undefined;
+
+export function leadReference(): string | undefined {
+  return lastCode;
+}
+
+/**
+ * Save the answers as they stand. Fire and forget: nobody awaits this.
+ *
+ * <p>Coalesced rather than queued. If three changes happen while one write is travelling, only
+ * the last one is sent afterwards - every call carries the whole shape, so the newest answers
+ * already contain the older ones, and sending all three would be three writes to say one
+ * thing. This is what makes going back to an earlier step and editing it feel local: the edit
+ * is kept in the page immediately and the server catches up on its own.
+ */
+export function saveLead(fields: LeadFields): void {
+  queued = fields;
+  void flush();
+}
+
+async function flush(): Promise<void> {
+  if (flushing || !queued) return;
+  flushing = true;
 
   try {
-    const res = await apiClient.post(
-      `/public/booking-inquiries/draft/${encodeURIComponent(token)}`,
-      body(fields),
-    );
-    return { ok: true, code: res.data?.code };
-  } catch (err) {
-    console.error("[lead] Could not save that step:", err);
-    return { ok: false };
+    while (queued) {
+      const fields = queued;
+      queued = null;
+
+      const token = (await startLead(fields)) ?? readToken();
+      if (!token) {
+        /* The lead does not exist yet and could not be created. The answers stay in the page
+         * and go up with the next attempt, or with the final send. */
+        announce("failed");
+        continue;
+      }
+
+      announce("saving");
+      try {
+        const res = await apiClient.post(
+          `/public/booking-inquiries/draft/${encodeURIComponent(token)}`,
+          body(fields),
+        );
+        lastCode = res.data?.code ?? lastCode;
+        announce("saved");
+      } catch (err) {
+        console.error("[lead] Could not save that step:", err);
+        announce("failed");
+      }
+    }
+  } finally {
+    flushing = false;
   }
 }
 
@@ -160,7 +243,13 @@ export async function appendToLead(fields: LeadFields): Promise<LeadResult> {
  * the reason every call sends the whole shape: it has to be able to stand alone.
  */
 export async function completeLead(fields: LeadFields): Promise<LeadResult> {
-  const token = readToken();
+  /*
+   * Everything in flight has to land first. Without this, a save still travelling from the
+   * step before can arrive AFTER the completion and append to a lead that has already been
+   * sent - which the API refuses, so the last edit would be quietly dropped.
+   */
+  queued = null;
+  const token = (await startLead(fields)) ?? readToken();
   const payload = { ...body(fields), attribution: getAttribution() };
 
   try {

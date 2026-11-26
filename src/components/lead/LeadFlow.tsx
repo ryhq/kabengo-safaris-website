@@ -26,13 +26,15 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, Binoculars, Check, Drum, Footprints, Loader2,
-  MountainSnow, Minus, Plus, Send, Waves,
+  ArrowLeft, ArrowRight, Binoculars, Check, Drum, Footprints, Gem, Heart, Loader2,
+  MountainSnow, Minus, Plus, Send, Sparkles, Tent, Users, Waves,
 } from "lucide-react";
 
 import DateRangePicker from "@/components/ui/DateRangePicker";
 import CountryPhoneInput from "@/components/ui/CountryPhoneInput";
-import { appendToLead, completeLead, startLead, type LeadFields } from "@/lib/lead";
+import {
+  completeLead, leadReference, onLeadSave, saveLead, startLead, type LeadFields,
+} from "@/lib/lead";
 import {
   setEnhancedConversionData, trackLeadCaptured, trackLeadStep, trackQuoteRequest,
 } from "@/lib/gtag";
@@ -47,7 +49,24 @@ const INTERESTS = [
   { key: "CULTURE", labelKey: "actCulture", Icon: Drum },
 ] as const;
 
-const STEPS = ["contact", "when", "who", "wishes"] as const;
+/** Four bands, because a slider is a poor control on a phone and these map to the enum. */
+const BUDGETS = [
+  { key: "BACKPACKER", labelKey: "budgetBackpacker", Icon: Tent },
+  { key: "MID_RANGE", labelKey: "budgetMid", Icon: Sparkles },
+  { key: "LUXURY", labelKey: "budgetLuxury", Icon: Gem },
+  { key: "ULTRA_LUXURY", labelKey: "budgetUltra", Icon: Gem },
+] as const;
+
+/** Who they are travelling as. Only the five a safari enquiry actually distinguishes. */
+const TRIP_TYPES = [
+  { key: "PRIVATE", labelKey: "tripPrivate", Icon: Users },
+  { key: "FAMILY", labelKey: "tripFamily", Icon: Users },
+  { key: "HONEYMOON", labelKey: "tripHoneymoon", Icon: Heart },
+  { key: "GROUP", labelKey: "tripGroup", Icon: Users },
+  { key: "ADVENTURE", labelKey: "tripAdventure", Icon: MountainSnow },
+] as const;
+
+const STEPS = ["contact", "when", "who", "budget", "wishes"] as const;
 type StepName = (typeof STEPS)[number];
 const LAST = STEPS.length - 1;
 
@@ -67,6 +86,7 @@ export default function LeadFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reference, setReference] = useState<string | undefined>();
+  const [saveState, setSaveState] = useState<"saving" | "saved" | "failed" | null>(null);
 
   /* Step 1 */
   const [firstName, setFirstName] = useState("");
@@ -84,6 +104,10 @@ export default function LeadFlow() {
   const [children, setChildren] = useState(0);
 
   /* Step 4 */
+  const [budgetCategory, setBudgetCategory] = useState("");
+  const [tripType, setTripType] = useState("");
+
+  /* Step 5 */
   const [interests, setInterests] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [phone, setPhone] = useState("");
@@ -91,6 +115,7 @@ export default function LeadFlow() {
 
   const cardRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
+  const stepRef = useRef(0);
 
   const answers = useCallback(
     (): LeadFields => ({
@@ -102,13 +127,15 @@ export default function LeadFlow() {
       children,
       preferredStartDate: !flexible && startDate ? startDate : undefined,
       preferredEndDate: !flexible && endDate ? endDate : undefined,
+      budgetCategory: budgetCategory || undefined,
+      tripType: tripType || undefined,
       interests: interests.length ? interests : undefined,
       message: message.trim() || undefined,
       safariIdentifier,
       specialRequests: contextName ? `Asked from: ${contextName}` : undefined,
     }),
     [firstName, lastName, email, phone, adults, children, flexible, startDate, endDate,
-      interests, message, safariIdentifier, contextName],
+      budgetCategory, tripType, interests, message, safariIdentifier, contextName],
   );
 
   /* The card, not the document. Scrolling to the top of the page on every advance put the
@@ -118,13 +145,46 @@ export default function LeadFlow() {
   }, [step, done]);
 
   useEffect(() => {
+    stepRef.current = step;
     trackLeadStep(step + 1, STEPS[step]);
   }, [step]);
 
   const contactReady = firstName.trim().length > 0 && EMAIL.test(email.trim());
 
-  /** Step 1 writes the lead down; the rest append to it. Never blocks the visitor. */
-  const saveAndAdvance = async () => {
+  /*
+   * Once the lead exists, every change saves itself.
+   *
+   * Debounced, so typing a message is one write rather than one per keystroke, and coalesced
+   * inside lead.ts, so a burst while a write is travelling collapses to the newest answers.
+   * This is what makes going back to an earlier step and correcting something feel local: the
+   * change is in the page at once and the server catches up without being asked.
+   */
+  useEffect(() => {
+    if (!started.current) return;
+    const timer = setTimeout(() => saveLead({ ...answers(), step: stepRef.current + 1 }), 700);
+    return () => clearTimeout(timer);
+    /*
+     * Answers only. The step is read through a ref rather than listed here, because advancing
+     * already saves immediately and on purpose - a visitor who taps Next and closes the tab
+     * should not lose that step to a timer that never fired. Listing it would save twice.
+     */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answers]);
+
+  /** A quiet word in the corner, never a blocking state. */
+  useEffect(() => {
+    onLeadSave(setSaveState);
+    return () => onLeadSave(null);
+  }, []);
+
+  /**
+   * Advance. The write happens behind the visitor, never in front of them.
+   *
+   * <p>Nothing is awaited here on purpose. A spinner between steps would turn a four-step form
+   * into four page loads, and the save has nothing to tell the visitor anyway: if it fails,
+   * the answers are still in the page and go up with the next step or the final send.
+   */
+  const saveAndAdvance = () => {
     setError("");
 
     if (step === 0) {
@@ -132,24 +192,19 @@ export default function LeadFlow() {
         setError(!firstName.trim() ? t("errName") : t("errEmail"));
         return;
       }
-      setBusy(true);
-      /* Guarded, because React 18 can run an effect twice and two leads is worse than none. */
       if (!started.current) {
         started.current = true;
-        const result = await startLead({ ...answers(), step: 1, website });
-        if (result.ok) {
-          setReference(result.code);
-          trackLeadCaptured();
-        }
+        /* Not awaited. startLead is idempotent and everything after it queues behind it. */
+        void startLead({ ...answers(), step: 1, website }).then((token) => {
+          if (token) trackLeadCaptured();
+          setReference(leadReference());
+        });
       }
-      setBusy(false);
       setStep(1);
       return;
     }
 
-    setBusy(true);
-    void appendToLead({ ...answers(), step: step + 1 });
-    setBusy(false);
+    saveLead({ ...answers(), step: step + 1 });
     setStep((s) => Math.min(s + 1, LAST));
   };
 
@@ -170,7 +225,7 @@ export default function LeadFlow() {
   };
 
   const skip = () => {
-    void appendToLead({ ...answers(), step: step + 1 });
+    saveLead({ ...answers(), step: step + 1 });
     setStep((s) => Math.min(s + 1, LAST));
   };
 
@@ -307,26 +362,47 @@ export default function LeadFlow() {
             )}
 
             {step === 3 && (
+              <Step title={t("budgetTitle")} sub={t("budgetSub")}>
+                <p className="mb-2 text-sm font-medium text-stone-700">{t("budgetBandLabel")}</p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {BUDGETS.map(({ key, labelKey, Icon }) => (
+                    <Choice
+                      key={key}
+                      on={budgetCategory === key}
+                      onClick={() => setBudgetCategory(budgetCategory === key ? "" : key)}
+                      Icon={Icon}
+                      label={t(labelKey)}
+                    />
+                  ))}
+                </div>
+
+                <p className="mb-2 mt-6 text-sm font-medium text-stone-700">{t("tripTypeLabel")}</p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {TRIP_TYPES.map(({ key, labelKey, Icon }) => (
+                    <Choice
+                      key={key}
+                      on={tripType === key}
+                      onClick={() => setTripType(tripType === key ? "" : key)}
+                      Icon={Icon}
+                      label={t(labelKey)}
+                    />
+                  ))}
+                </div>
+              </Step>
+            )}
+
+            {step === 4 && (
               <Step title={t("wishesTitle")} sub={t("wishesSub")}>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {INTERESTS.map(({ key, labelKey, Icon }) => {
-                    const on = interests.includes(key);
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => toggleInterest(key)}
-                        className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
-                          on
-                            ? "border-brand-accent bg-brand-accent/5 ring-1 ring-brand-accent"
-                            : "border-stone-200 hover:border-stone-300"
-                        }`}
-                      >
-                        <Icon size={18} className={on ? "text-brand-accent" : "text-stone-400"} />
-                        <span className="text-sm font-medium text-stone-700">{t(labelKey)}</span>
-                      </button>
-                    );
-                  })}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {INTERESTS.map(({ key, labelKey, Icon }) => (
+                    <Choice
+                      key={key}
+                      on={interests.includes(key)}
+                      onClick={() => toggleInterest(key)}
+                      Icon={Icon}
+                      label={t(labelKey)}
+                    />
+                  ))}
                 </div>
 
                 <div className="mt-5 space-y-4">
@@ -410,8 +486,19 @@ export default function LeadFlow() {
           </button>
         </div>
 
+        {/*
+          Deliberately understated. The visitor does not need to think about saving at all, so
+          this is a word rather than a status: it reassures the person who wonders, and the
+          person who does not wonder never notices it.
+        */}
         <p className="mt-2 text-center text-xs text-stone-400 sm:text-right">
-          {step === 0 ? t("firstStepFoot") : t("laterStepFoot")}
+          {step === 0
+            ? t("firstStepFoot")
+            : saveState === "failed"
+              ? t("saveRetry")
+              : saveState
+                ? t("saved")
+                : t("laterStepFoot")}
         </p>
       </div>
     </div>
@@ -424,6 +511,27 @@ const INPUT =
   "w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-base text-stone-800 " +
   "placeholder:text-stone-400 focus:border-brand-accent focus:outline-none focus:ring-2 " +
   "focus:ring-brand-accent/20";
+
+/** One tappable option. 56px tall, full width on a phone, same in three places. */
+function Choice({
+  on, onClick, Icon, label,
+}: { on: boolean; onClick: () => void; Icon: React.ElementType; label: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+        on
+          ? "border-brand-accent bg-brand-accent/5 ring-1 ring-brand-accent"
+          : "border-stone-200 hover:border-stone-300"
+      }`}
+    >
+      <Icon size={18} className={on ? "text-brand-accent" : "text-stone-400"} />
+      <span className="text-sm font-medium text-stone-700">{label}</span>
+    </button>
+  );
+}
 
 function Step({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
   return (

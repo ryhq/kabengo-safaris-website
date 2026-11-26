@@ -1106,6 +1106,21 @@
     "contextChip": "Tunapanga kuzunguka {name}",
     "reference": "Kumbukumbu yako",
     "phoneHint": "uchaguzi wa hiari",
-    "lastNameHint": "uchaguzi wa hiari"
+    "lastNameHint": "uchaguzi wa hiari",
+    "budgetTitle": "Bajeti yako kwa kila mtu",
+    "budgetSub": "Bei ya mwongozo, bila kujumuisha safari za ndege za kimataifa.",
+    "tripPrivate": "Wawili",
+    "tripFamily": "Familia",
+    "tripHoneymoon": "Fungate",
+    "tripGroup": "Kundi la marafiki",
+    "budgetBandLabel": "Kiwango gani takriban?",
+    "tripTypeLabel": "Na mnasafiri vipi?",
+    "budgetBackpacker": "Rahisi na starehe",
+    "budgetMid": "Kiwango cha kati",
+    "budgetLuxury": "Kifahari",
+    "budgetUltra": "Bora kabisa",
+    "tripAdventure": "Kitu chenye shughuli zaidi",
+    "saved": "Imehifadhiwa",
+    "saveRetry": "Tutahifadhi hii na jibu lako linalofuata."
   }
 }
