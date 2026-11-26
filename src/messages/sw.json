@@ -605,9 +605,11 @@
     "defaultMessage": "Hello! I'm interested in learning more about your safari packages."
   },
   "privacy": {
-    "bannerMessage": "This website uses cookies to measure how our advertising performs.",
-    "learnMore": "Learn More",
-    "dismiss": "Got it"
+    "bannerTitle": "Faragha yako",
+    "bannerMessage": "Tunaweza kutumia vidakuzi kuona jinsi matangazo yetu yanavyofanya kazi? Hatuvitumii kwa jambo lingine, na tovuti inafanya kazi vyovyote.",
+    "accept": "Kubali",
+    "reject": "Kataa",
+    "learnMore": "Sera ya faragha"
   },
   "bookSection": {
     "eyebrow": "Inamilikiwa na wenyeji | Arusha, Tanzania",

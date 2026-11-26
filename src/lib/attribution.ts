@@ -16,6 +16,8 @@
  * somebody who never contacts us.
  */
 
+import { CONSENT_EVENT, mayPersistAttribution } from "@/lib/consent";
+
 const STORAGE_KEY = "ks_attribution_v1";
 
 /** After a year a stored arrival tells us nothing useful, so it is discarded rather than believed. */
@@ -98,24 +100,47 @@ function cap(value: string | null | undefined, max: number): string | undefined 
   return cleaned.slice(0, max);
 }
 
+/**
+ * This visit's arrival, held in memory whether or not anything may be written down.
+ *
+ * <p>Keeping it here is what lets somebody who refuses cookies still be attributed correctly
+ * when they enquire in the same visit, which is the common case: a click on an ad and a form
+ * filled in ten minutes later. What consent governs is whether it survives the tab closing.
+ */
+let thisVisit: StoredAttribution | null = null;
+
 /** Every storage call is guarded: private browsing and a full quota both throw. */
 function read(): StoredAttribution | null {
+  if (!mayPersistAttribution()) return thisVisit;
+
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
+    if (!raw) return thisVisit;
     const parsed = JSON.parse(raw) as StoredAttribution;
-    if (!parsed?.updatedAt || !parsed.payload) return null;
+    if (!parsed?.updatedAt || !parsed.payload) return thisVisit;
     if (Date.now() - new Date(parsed.updatedAt).getTime() > MAX_AGE_MS) {
       window.localStorage.removeItem(STORAGE_KEY);
-      return null;
+      return thisVisit;
     }
     return parsed;
   } catch {
-    return null;
+    return thisVisit;
   }
 }
 
+/**
+ * Remember the arrival. Only reaches the disk once the visitor has agreed to it.
+ *
+ * <p>A record of where somebody came from, kept in their browser for a year, is advertising
+ * measurement rather than a strictly necessary function of a safari website. It is first-party
+ * and never leaves our own origin, which is why it is defensible at all - but it still needs
+ * asking for, and the banner is what asks. Until then it lives for the length of the visit and
+ * no longer.
+ */
 function write(value: StoredAttribution): void {
+  thisVisit = value;
+  if (!mayPersistAttribution()) return;
+
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
   } catch {
@@ -234,4 +259,17 @@ export function getAttribution(): AttributionPayload | undefined {
     (value) => value !== undefined && value !== null && value !== "",
   );
   return hasAnything ? stored.payload : undefined;
+}
+
+/**
+ * Somebody has just agreed, so this visit's arrival can be kept after all.
+ *
+ * <p>Without this, a visitor who accepts the banner on their second page would have the tags
+ * from their first page thrown away when the tab closes - the very arrival that explains how
+ * they found us.
+ */
+if (typeof window !== "undefined") {
+  window.addEventListener(CONSENT_EVENT, () => {
+    if (thisVisit && mayPersistAttribution()) write(thisVisit);
+  });
 }

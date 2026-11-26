@@ -605,9 +605,11 @@
     "defaultMessage": "Hello! I'm interested in learning more about your safari packages."
   },
   "privacy": {
-    "bannerMessage": "This website uses cookies to measure how our advertising performs.",
-    "learnMore": "Learn More",
-    "dismiss": "Got it"
+    "bannerTitle": "A sua privacidade",
+    "bannerMessage": "Podemos usar cookies para ver como está a correr a nossa publicidade? Não os usamos para mais nada, e o site funciona de qualquer forma.",
+    "accept": "Aceitar",
+    "reject": "Recusar",
+    "learnMore": "Política de privacidade"
   },
   "bookSection": {
     "eyebrow": "Empresa local | Arusha, Tanzânia",

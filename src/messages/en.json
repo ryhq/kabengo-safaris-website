@@ -603,9 +603,11 @@
     "defaultMessage": "Hello! I'm interested in learning more about your safari packages."
   },
   "privacy": {
-    "bannerMessage": "This website uses cookies to measure how our advertising performs.",
-    "learnMore": "Learn More",
-    "dismiss": "Got it"
+    "bannerTitle": "Your privacy",
+    "bannerMessage": "May we use cookies to see how our advertising is doing? We use them for nothing else, and the site works either way.",
+    "accept": "Accept",
+    "reject": "Reject",
+    "learnMore": "Privacy policy"
   },
   "bookSection": {
     "eyebrow": "Locally owned | Arusha, Tanzania",

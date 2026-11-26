@@ -605,9 +605,11 @@
     "defaultMessage": "Hello! I'm interested in learning more about your safari packages."
   },
   "privacy": {
-    "bannerMessage": "This website uses cookies to measure how our advertising performs.",
-    "learnMore": "Learn More",
-    "dismiss": "Got it"
+    "bannerTitle": "Ihre Privatsphäre",
+    "bannerMessage": "Dürfen wir Cookies verwenden, um zu sehen, wie unsere Werbung funktioniert? Für etwas anderes nutzen wir sie nicht, und die Seite funktioniert so oder so.",
+    "accept": "Akzeptieren",
+    "reject": "Ablehnen",
+    "learnMore": "Datenschutzerklärung"
   },
   "bookSection": {
     "eyebrow": "In lokalem Besitz | Arusha, Tansania",
