@@ -18,6 +18,9 @@ const QUOTE_CONVERSION_LABEL = "4CzLCIHOr7odELPY-ZtF";
 
 type GtagArgs =
   | [command: "event", action: string, params?: Record<string, unknown>]
+  /* Consent Mode. The default has to be pushed before config, and the update when the
+     visitor chooses - see src/lib/consent.ts. */
+  | [command: "consent", action: "default" | "update", params: Record<string, string | number>]
   | [command: "config" | "set" | "js", ...rest: unknown[]];
 
 declare global {
@@ -37,12 +40,56 @@ declare global {
  * <p>Silent when the tag has not loaded - an ad blocker, or a preview build - because a missing
  * analytics script is not a reason to break a form the business depends on.
  */
-export function trackQuoteRequest(): void {
+export function trackQuoteRequest(reference?: string): void {
   if (typeof window === "undefined" || typeof window.gtag !== "function") return;
 
   window.gtag("event", "conversion", {
     send_to: `${GOOGLE_ADS_ID}/${QUOTE_CONVERSION_LABEL}`,
     value: 1.0,
     currency: "USD",
+    /*
+     * The enquiry's own reference, so Google can tell a retry from a second enquiry. Without
+     * it, a visitor who double-taps Send on a slow connection is counted twice, and the
+     * campaign that produced them looks twice as good as it is.
+     */
+    ...(reference ? { transaction_id: reference } : {}),
   });
+}
+
+/**
+ * Somebody gave us their name and their email.
+ *
+ * <p>Fired on the first step, which is where the lead is actually won: everything after it is
+ * detail. It is deliberately a plain event rather than a second conversion action, because two
+ * conversion actions firing on one visit is how an account ends up bidding on the same person
+ * twice. Promote it in Google Ads if it turns out to be the one with enough volume to bid on -
+ * at a handful of enquiries a month, the completed-form conversion may never reach the
+ * fifteen-odd a month smart bidding needs to learn from.
+ */
+export function trackLeadCaptured(): void {
+  if (typeof window === "undefined" || typeof window.gtag !== "function") return;
+  window.gtag("event", "lead_captured", { send_to: GOOGLE_ADS_ID });
+}
+
+/**
+ * Which step of the form they reached.
+ *
+ * <p>The old form fired nothing until the end, so the one question nobody could answer was
+ * where people were giving up. This is the cheapest possible answer to it.
+ */
+export function trackLeadStep(step: number, name: string): void {
+  if (typeof window === "undefined" || typeof window.gtag !== "function") return;
+  window.gtag("event", "lead_step", { send_to: GOOGLE_ADS_ID, step_number: step, step_name: name });
+}
+
+/**
+ * Hand Google the email, hashed by them, so a conversion can be matched to a click it lost.
+ *
+ * <p>Only when ad_user_data has been granted. When it has not, Google discards first-party
+ * data anyway, so sending it would be a privacy cost with no measurement benefit.
+ */
+export function setEnhancedConversionData(email: string, consented: boolean): void {
+  if (!consented || typeof window === "undefined" || typeof window.gtag !== "function") return;
+  if (!email) return;
+  window.gtag("set", "user_data", { email: email.trim().toLowerCase() });
 }
