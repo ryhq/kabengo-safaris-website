@@ -17,7 +17,16 @@
 
 export type ConsentChoice = "granted" | "denied";
 
-const STORAGE_KEY = "ks_consent_v1";
+/**
+ * Exported because the page head has to read it too.
+ *
+ * <p>The choice has to be re-applied before the tag loads on every page, which means a few
+ * lines of raw inline script - it cannot import this module and wait for React. Sharing the
+ * key is the part of that duplication that can be shared; see the layout for the rest.
+ */
+export const CONSENT_STORAGE_KEY = "ks_consent_v1";
+
+const STORAGE_KEY = CONSENT_STORAGE_KEY;
 
 /** Raised when the choice changes, so the page can react without a reload. */
 export const CONSENT_EVENT = "ks-consent-change";
