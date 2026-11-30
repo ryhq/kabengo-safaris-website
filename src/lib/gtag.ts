@@ -16,6 +16,15 @@ export const GOOGLE_ADS_ID = "AW-18580663347";
 /** The "Request quote (1)" conversion action within that account. */
 const QUOTE_CONVERSION_LABEL = "4CzLCIHOr7odELPY-ZtF";
 
+/**
+ * The "Lead captured" conversion action - the one that fires on the first step.
+ *
+ * At a handful of enquiries a month a completed form will never reach the fifteen-odd
+ * conversions a month smart bidding needs before it learns anything, so this is the action
+ * with enough volume to bid on.
+ */
+export const LEAD_CAPTURED_LABEL = "WC3RCJb8ocIdELPY-ZtF";
+
 type GtagArgs =
   | [command: "event", action: string, params?: Record<string, unknown>]
   /* Consent Mode. The default has to be pushed before config, and the update when the
@@ -43,10 +52,14 @@ declare global {
 export function trackQuoteRequest(reference?: string): void {
   if (typeof window === "undefined" || typeof window.gtag !== "function") return;
 
+  /*
+   * No value and no currency. This action and the lead one both feed All conversions, and a
+   * completed form is not worth a hundredth of the step that precedes it - which is what two
+   * actions reporting 1 and 100 would say. The account carries whatever value this action is
+   * worth; the tag says only that it happened.
+   */
   window.gtag("event", "conversion", {
     send_to: `${GOOGLE_ADS_ID}/${QUOTE_CONVERSION_LABEL}`,
-    value: 1.0,
-    currency: "USD",
     /*
      * The enquiry's own reference, so Google can tell a retry from a second enquiry. Without
      * it, a visitor who double-taps Send on a slow connection is counted twice, and the
@@ -60,14 +73,29 @@ export function trackQuoteRequest(reference?: string): void {
  * Somebody gave us their name and their email.
  *
  * <p>Fired on the first step, which is where the lead is actually won: everything after it is
- * detail. It is deliberately a plain event rather than a second conversion action, because two
- * conversion actions firing on one visit is how an account ends up bidding on the same person
- * twice. Promote it in Google Ads if it turns out to be the one with enough volume to bid on -
- * at a handful of enquiries a month, the completed-form conversion may never reach the
- * fifteen-odd a month smart bidding needs to learn from.
+ * detail. It is a conversion action of its own rather than a plain event, because this is the
+ * number the account bids on - the completed form is too rare to teach smart bidding anything.
+ *
+ * <p>The value is what a lead is assumed to be worth to us, not what the trip will cost. It
+ * only has to be consistent, since all bidding does with it is compare one lead to another.
+ *
+ * <p>Pass the reference the server allocated. Without it a visitor who taps Next twice on a
+ * slow connection is counted as two leads, and whatever produced them looks twice as good.
  */
-export function trackLeadCaptured(): void {
+export function trackLeadCaptured(reference?: string): void {
   if (typeof window === "undefined" || typeof window.gtag !== "function") return;
+
+  window.gtag("event", "conversion", {
+    send_to: `${GOOGLE_ADS_ID}/${LEAD_CAPTURED_LABEL}`,
+    value: 100,
+    currency: "USD",
+    ...(reference ? { transaction_id: reference } : {}),
+  });
+
+  /*
+   * The plain event as well. It costs nothing, it is what the step funnel is built from, and
+   * it keeps working if the conversion action is ever renamed or retired in the account.
+   */
   window.gtag("event", "lead_captured", { send_to: GOOGLE_ADS_ID });
 }
 

@@ -27,6 +27,7 @@ import { getAttribution } from "@/lib/attribution";
 
 /** Where the token lives between a refresh and the step after it. */
 const TOKEN_KEY = "ks_lead_token_v1";
+const CODE_KEY = "ks_lead_code_v1";
 
 /**
  * Everything the form can collect. Every field is optional but the two the first step asks
@@ -92,6 +93,7 @@ function writeToken(token: string): void {
 export function clearLeadToken(): void {
   try {
     window.sessionStorage.removeItem(TOKEN_KEY);
+    window.sessionStorage.removeItem(CODE_KEY);
   } catch {
     /* nothing to clear */
   }
@@ -161,7 +163,7 @@ export async function startLead(fields: LeadFields): Promise<string | null> {
       });
       const token = res.data?.draftToken as string | undefined;
       if (token) writeToken(token);
-      lastCode = res.data?.code ?? lastCode;
+      rememberCode(res.data?.code);
       announce("saved");
       return token ?? null;
     } catch (err) {
@@ -179,10 +181,33 @@ export async function startLead(fields: LeadFields): Promise<string | null> {
   return starting;
 }
 
-/** The reference the server allocated, once it has. */
+/**
+ * The reference the server allocated, once it has.
+ *
+ * <p>Kept beside the token rather than only in memory, because it is what deduplicates the
+ * conversion. A visitor who reloads mid-form and steps forward again starts a second
+ * conversion ping for the same lead; with the reference on it Google collapses the two, and
+ * without it the campaign reads as having won twice.
+ */
 let lastCode: string | undefined;
 
+function rememberCode(code: string | undefined): void {
+  if (!code) return;
+  lastCode = code;
+  try {
+    window.sessionStorage.setItem(CODE_KEY, code);
+  } catch {
+    /* In memory is enough for this page view. */
+  }
+}
+
 export function leadReference(): string | undefined {
+  if (lastCode) return lastCode;
+  try {
+    lastCode = window.sessionStorage.getItem(CODE_KEY) ?? undefined;
+  } catch {
+    /* no storage, no resume */
+  }
   return lastCode;
 }
 
@@ -223,7 +248,7 @@ async function flush(): Promise<void> {
           `/public/booking-inquiries/draft/${encodeURIComponent(token)}`,
           body(fields),
         );
-        lastCode = res.data?.code ?? lastCode;
+        rememberCode(res.data?.code);
         announce("saved");
       } catch (err) {
         console.error("[lead] Could not save that step:", err);

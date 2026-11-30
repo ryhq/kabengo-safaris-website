@@ -194,10 +194,17 @@ export default function LeadFlow() {
       }
       if (!started.current) {
         started.current = true;
+        /*
+         * Before the conversion, never after: gtag reads user_data off the tag when the
+         * conversion fires, so setting it afterwards hands Google nothing. Only when
+         * ad_user_data is granted - a refusal means Google discards it anyway.
+         */
+        setEnhancedConversionData(email, hasAdUserDataConsent());
         /* Not awaited. startLead is idempotent and everything after it queues behind it. */
         void startLead({ ...answers(), step: 1, website }).then((token) => {
-          if (token) trackLeadCaptured();
-          setReference(leadReference());
+          const code = leadReference();
+          if (token) trackLeadCaptured(code);
+          setReference(code);
         });
       }
       setStep(1);
