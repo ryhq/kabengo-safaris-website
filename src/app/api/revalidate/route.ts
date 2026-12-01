@@ -49,8 +49,11 @@ const KNOWN_TAGS = [
   "heroes",
   "blog",
   "faqs",
-  // No "brand": this site carries its own name, logo and contact details rather than fetching them,
-  // so a label for them would be accepted, reported as cleared, and clear nothing.
+  // "brand" is the footer: the name, logo, contact details and social links, which this site now
+  // reads from /public/company instead of carrying its own copy of. It was deliberately absent
+  // while that copy existed, because a label nothing wears is accepted, reported as cleared, and
+  // clears nothing. If the footer ever goes back to literals, this comes out with it.
+  "brand",
 ] as const;
 
 /** Constant time, so a wrong key cannot be discovered one character at a time. */

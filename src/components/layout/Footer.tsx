@@ -1,32 +1,69 @@
-"use client";
-
-import { useState, useEffect } from "react";
-import { useTranslations } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { Mail, Phone, MapPin, Instagram, ArrowRight, ShieldCheck, BadgeCheck } from "lucide-react";
+import { Mail, Phone, MapPin, Instagram, Facebook, Youtube, Linkedin, ArrowRight, ShieldCheck, BadgeCheck } from "lucide-react";
 import KabengoIcon from "@/components/ui/KabengoIcon";
-import { subscribeToNewsletter } from "@/lib/api";
+import FooterNewsletter from "@/components/layout/FooterNewsletter";
 import { TripAdvisorIcon, TripAdvisorWidget } from "@/components/ui/TripAdvisorBadge";
-import { Check } from "lucide-react";
+import { fetchCompany, type Company } from "@/lib/server-api";
 
-/* Obfuscated contact - assembled client-side so bots can't scrape from HTML */
-function ObfuscatedEmail() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
-  if (!ready) return <span className="text-stone-300 text-sm">...</span>;
-  const full = `${"info"}@${"kabengosafaris.com"}`;
-  return (
-    <a href={`mailto:${full}`} className="text-stone-300 hover:text-white transition-colors text-sm">{full}</a>
-  );
+/**
+ * What to show when the API cannot be reached.
+ *
+ * These were the whole footer until now: typed here, typed again in the other site, and drifting
+ * from the record the office actually edits. They stay as a floor, because a stale phone number is
+ * survivable and a blank contact column is not, but nothing should be read from here while the
+ * API is answering.
+ */
+const FALLBACK = {
+  email: "info@kabengosafaris.com",
+  phone: "+255 786 345 408",
+  address: "P. O. Box 11271, Arusha, Tanzania",
+  instagram: "https://www.instagram.com/kabengosafaris",
+} as const;
+
+/** wa.me wants digits and nothing else: no plus, no spaces, no brackets. */
+function whatsAppHref(phone: string): string {
+  return `https://wa.me/${phone.replace(/\D/g, "")}`;
 }
 
-function ObfuscatedPhone() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
-  if (!ready) return <span className="text-stone-300 text-sm">...</span>;
-  const parts = ["+255", "786", "345", "408"];
+/**
+ * The social icon row, drawn from whatever profiles the company record holds.
+ *
+ * Keyed on the link type the API sends rather than on a list kept here, so adding Facebook in the
+ * panel puts Facebook in both footers without a release. A type with no icon is skipped rather
+ * than drawn as a blank square.
+ */
+const SOCIAL_ICONS = {
+  INSTAGRAM: Instagram,
+  FACEBOOK: Facebook,
+  YOUTUBE: Youtube,
+  LINKEDIN: Linkedin,
+} as const;
+
+function SocialLinks({ socials }: { socials: Record<string, string> }) {
+  const entries = Object.entries(socials).filter(
+    ([type, url]) => url && type in SOCIAL_ICONS,
+  );
+
   return (
-    <a href={`tel:${parts.join("")}`} className="text-stone-300 hover:text-white transition-colors text-sm">{parts.join(" ")}</a>
+    <>
+      {entries.map(([type, url]) => {
+        const Icon = SOCIAL_ICONS[type as keyof typeof SOCIAL_ICONS];
+        const name = type.charAt(0) + type.slice(1).toLowerCase();
+        return (
+          <a
+            key={type}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center hover:bg-accent-gold transition-colors"
+            aria-label={name}
+          >
+            <Icon size={18} />
+          </a>
+        );
+      })}
+    </>
   );
 }
 
@@ -38,46 +75,48 @@ function WhatsAppIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-function FooterNewsletter() {
-  const t = useTranslations("footer");
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "done">("idle");
+/**
+ * The record, with the old literals standing in for anything the API did not give us.
+ *
+ * Field by field rather than all or nothing: a company that has filled in a phone and not an
+ * address should show its real phone, not fall back to both because one was missing.
+ */
+function asDetails(company: Company | null) {
+  const socials = { ...(company?.socials ?? {}) };
+  if (!socials.INSTAGRAM) socials.INSTAGRAM = FALLBACK.instagram;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setStatus("loading");
-    await subscribeToNewsletter(email.trim());
-    setStatus("done");
-    setEmail("");
-    setTimeout(() => setStatus("idle"), 3000);
+  const phone = company?.phone?.trim() || FALLBACK.phone;
+  return {
+    name: company?.name?.trim() || "",
+    email: company?.email?.trim() || FALLBACK.email,
+    phone,
+    whatsApp: whatsAppHref(phone),
+    address: company?.address?.trim() || FALLBACK.address,
+    socials,
   };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-2">
-      <input
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder={t("emailPlaceholder")}
-        required
-        className="w-full px-4 py-2.5 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-accent-gold/50 transition-all"
-      />
-      <button
-        type="submit"
-        disabled={status === "loading"}
-        className="w-full px-4 py-2.5 bg-accent-gold hover:bg-accent-gold/90 text-brand-brown-dark text-sm font-semibold rounded-lg transition-all disabled:opacity-50"
-      >
-        {status === "done" ? <Check size={16} aria-label="Subscribed" /> : status === "loading" ? "..." : t("subscribeBtn")}
-      </button>
-    </form>
-  );
 }
 
-export default function Footer() {
-  const t = useTranslations("footer");
-  const nav = useTranslations("nav");
-  const home = useTranslations("home");
+/**
+ * A server component, so the company's own record is fetched with the page and cached with it.
+ *
+ * It was a client component, which is the reason its contact details were literals: a component
+ * that renders in the browser cannot carry a cache tag, and fetching on mount would mean a
+ * request per page view and a footer that is briefly empty. The cost of the change is that the
+ * email address is now in the HTML rather than assembled in the browser, so the obfuscation
+ * against scrapers is gone. It was worth little - the address is on the Google listing, in every
+ * PDF we send and on the contact page - and three different phone numbers across two sites and an
+ * invoice was worth a great deal more.
+ */
+export default async function Footer() {
+  const locale = await getLocale();
+  const [t, nav, home, company] = await Promise.all([
+    getTranslations("footer"),
+    getTranslations("nav"),
+    getTranslations("home"),
+    fetchCompany(locale),
+  ]);
+
+  const details = asDetails(company);
 
   const explore = [
     { href: "/safaris", label: nav("safaris") },
@@ -86,7 +125,7 @@ export default function Footer() {
     { href: "/activities", label: nav("activities") },
     { href: "/gallery", label: nav("gallery") },
   ];
-  const company = [
+  const companyLinks = [
     { href: "/about", label: nav("about") },
     { href: "/reviews", label: nav("testimonials") },
     { href: "/blog", label: nav("blog") },
@@ -110,7 +149,8 @@ export default function Footer() {
           <div>
             <div className="flex items-center space-x-2 mb-4">
               <KabengoIcon width={32} height={32} color="#f5f0eb" />
-              <h3 className="text-xl font-bold font-serif text-brand-warm">KABENGO SAFARIS</h3>
+              {/* Upper-cased in CSS, not in the data: the record holds a name, not a shout. */}
+              <h3 className="text-xl font-bold font-serif text-brand-warm uppercase">{details.name || "Kabengo Safaris"}</h3>
             </div>
             <p className="text-stone-300 text-sm leading-relaxed">{t("about")}</p>
             <Link href="/plan" className="inline-flex items-center gap-2 mt-5 rounded-full font-semibold text-sm transition-colors" style={{ background: "#c48f2b", color: "#3d1402", padding: "10px 20px" }}>
@@ -129,7 +169,7 @@ export default function Footer() {
                 ))}
               </ul>
               <ul className="space-y-2">
-                {company.map((link) => (
+                {companyLinks.map((link) => (
                   <li key={link.href}><Link href={link.href} className="text-stone-300 hover:text-white transition-colors text-sm">{link.label}</Link></li>
                 ))}
               </ul>
@@ -142,19 +182,19 @@ export default function Footer() {
             <ul className="space-y-3">
               <li className="flex items-center space-x-3">
                 <Mail size={16} className="text-accent-gold flex-shrink-0" />
-                <ObfuscatedEmail />
+                <a href={`mailto:${details.email}`} className="text-stone-300 hover:text-white transition-colors text-sm">{details.email}</a>
               </li>
               <li className="flex items-center space-x-3">
                 <Phone size={16} className="text-accent-gold flex-shrink-0" />
-                <ObfuscatedPhone />
+                <a href={`tel:${details.phone.replace(/\s/g, "")}`} className="text-stone-300 hover:text-white transition-colors text-sm">{details.phone}</a>
               </li>
               <li className="flex items-center space-x-3">
                 <span className="text-accent-gold flex-shrink-0"><WhatsAppIcon size={16} /></span>
-                <a href="https://wa.me/255786345408" target="_blank" rel="noopener noreferrer" className="text-stone-300 hover:text-white transition-colors text-sm">{t("whatsapp")}</a>
+                <a href={details.whatsApp} target="_blank" rel="noopener noreferrer" className="text-stone-300 hover:text-white transition-colors text-sm">{t("whatsapp")}</a>
               </li>
               <li className="flex items-start space-x-3 text-stone-300 text-sm">
                 <MapPin size={16} className="text-accent-gold flex-shrink-0 mt-0.5" />
-                <span>P. O. Box 11271, Arusha, Tanzania</span>
+                <span>{details.address}</span>
               </li>
             </ul>
           </div>
@@ -165,9 +205,9 @@ export default function Footer() {
             <FooterNewsletter />
             <div className="mt-6">
               <h4 className="text-sm font-semibold mb-3 text-brand-warm">{t("followUs")}</h4>
-              {/* Confirmed profiles only; add Facebook/YouTube/X here once live */}
+              {/* Whatever profiles the company record holds. Adding one in the panel adds it here. */}
               <div className="flex space-x-3">
-                <a href="https://www.instagram.com/kabengosafaris" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center hover:bg-accent-gold transition-colors" aria-label="Instagram"><Instagram size={18} /></a>
+                <SocialLinks socials={details.socials} />
                 <TripAdvisorIcon />
               </div>
               <div className="mt-4 w-full bg-white rounded-xl p-4 flex items-center justify-center">

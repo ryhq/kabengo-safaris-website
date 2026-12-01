@@ -45,6 +45,13 @@ export const CACHE_TAGS = {
   heroes: "heroes",
   blog: "blog",
   faqs: "faqs",
+  /*
+   * The company's own details, which the footer on every page is built from. Added when the
+   * footer stopped carrying its own copy of the phone number; if it ever goes back to a literal,
+   * this label has to go with it or the office gets a button that reports success and clears
+   * nothing.
+   */
+  brand: "brand",
 } as const;
 
 async function serverFetch<T>(
@@ -219,6 +226,42 @@ export interface TestimonyReview {
 export async function fetchFeaturedTestimonies(locale = "en"): Promise<TestimonyReview[]> {
   const data = await serverFetch<TestimonyReview[]>(`/public/testimonies/featured`, locale, DEFAULT_REVALIDATE, [CACHE_TAGS.testimonies]);
   return Array.isArray(data) ? data.filter((t) => t.authorName && t.rating) : [];
+}
+
+/* ------------------------------------------------------------------ the company */
+
+export interface Company {
+  name?: string;
+  legalName?: string;
+  tagline?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  website?: string;
+  emails?: string[];
+  phones?: string[];
+  /** link type (INSTAGRAM, FACEBOOK, X, LINKEDIN, YOUTUBE) to full url */
+  socials?: Record<string, string>;
+  logoUrl?: string;
+  logoFullUrl?: string;
+  defaultCurrency?: string;
+}
+
+/**
+ * Who we are, as the office maintains it rather than as this repository remembers it.
+ *
+ * The footer used to carry the name, the office number, the postal address and the Instagram URL
+ * as literals, and so did the other site, so there were three copies of a phone number and two of
+ * them were wrong. One of those copies went out on every page of this site for months.
+ *
+ * Cached for an hour like everything else and labelled "brand", so correcting a number in the
+ * panel empties the pages built from it rather than waiting out the timer.
+ *
+ * Returns null rather than throwing when the API is unreachable. The footer keeps its own
+ * fallbacks for exactly that: a stale phone number is survivable, a blank contact column is not.
+ */
+export async function fetchCompany(locale = "en"): Promise<Company | null> {
+  return serverFetch<Company>("/public/company", locale, DEFAULT_REVALIDATE, [CACHE_TAGS.brand]);
 }
 
 export async function fetchTestimonySummary(): Promise<TestimonySummary | null> {
