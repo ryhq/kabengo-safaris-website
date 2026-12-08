@@ -13,6 +13,20 @@
 /** The account's Google tag. One per advertiser. */
 export const GOOGLE_ADS_ID = "AW-18580663347";
 
+/**
+ * The GA4 property.
+ *
+ * <p>A constant beside the Ads id, not an environment variable. A measurement id is public - it
+ * ships in the page source either way - and the env route needed a secret in the deploy
+ * workflow, where a missing one would have inlined nothing and dropped analytics from the build
+ * in silence. That is the same class of failure as the form that said a file was attached.
+ *
+ * <p>Linking the property to the on-page tag in the GA4 interface was not enough: with only the
+ * Ads id configured, every hit went to the Ads collector and nothing ever reached G-. The page
+ * has to configure the destination itself.
+ */
+export const GA4_ID = "G-J44TZVEQZL";
+
 /** The "Request quote (1)" conversion action within that account. */
 const QUOTE_CONVERSION_LABEL = "4CzLCIHOr7odELPY-ZtF";
 
@@ -96,7 +110,12 @@ export function trackLeadCaptured(reference?: string): void {
    * The plain event as well. It costs nothing, it is what the step funnel is built from, and
    * it keeps working if the conversion action is ever renamed or retired in the account.
    */
-  window.gtag("event", "lead_captured", { send_to: GOOGLE_ADS_ID });
+  /*
+   * No send_to. The conversion above names its Ads action and must; this one is the funnel
+   * event, and naming the Ads id restricted it to the Ads tag, so GA4 saw nothing. Omitted, it
+   * goes to every destination the page has configured, which is what both of them want.
+   */
+  window.gtag("event", "lead_captured");
 }
 
 /**
@@ -107,7 +126,8 @@ export function trackLeadCaptured(reference?: string): void {
  */
 export function trackLeadStep(step: number, name: string): void {
   if (typeof window === "undefined" || typeof window.gtag !== "function") return;
-  window.gtag("event", "lead_step", { send_to: GOOGLE_ADS_ID, step_number: step, step_name: name });
+  /* No send_to, for the reason given on lead_captured: it is the funnel, and GA4 is where it reads. */
+  window.gtag("event", "lead_step", { step_number: step, step_name: name });
 }
 
 /**

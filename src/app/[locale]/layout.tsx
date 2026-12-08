@@ -1,14 +1,8 @@
 import Script from "next/script";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
-import { GOOGLE_ADS_ID } from "@/lib/gtag";
+import { GA4_ID, GOOGLE_ADS_ID } from "@/lib/gtag";
 import { CONSENT_STORAGE_KEY } from "@/lib/consent";
 
-/*
- * GA4 is optional. The site has only ever had the Ads tag, which can say that a click became an
- * enquiry but not what the visitor did in between. Setting NEXT_PUBLIC_GA4_ID switches it on;
- * leaving it unset changes nothing, so this ships without anybody having to create a property.
- */
-const GA4_ID = process.env.NEXT_PUBLIC_GA4_ID;
 import { getMessages } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
@@ -160,8 +154,8 @@ gtag('set','ads_data_redaction',true);`,
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-gtag('config', '${GOOGLE_ADS_ID}');${GA4_ID ? `
-gtag('config', '${GA4_ID}');` : ""}`}
+gtag('config', '${GOOGLE_ADS_ID}');
+gtag('config', '${GA4_ID}');`}
         </Script>
         <JsonLd data={getWebSiteJsonLd(locale)} />
         <NextIntlClientProvider messages={messages}>
