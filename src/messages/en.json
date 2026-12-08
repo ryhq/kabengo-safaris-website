@@ -1121,6 +1121,10 @@
     "budgetUltra": "The very best",
     "tripAdventure": "Something more active",
     "saved": "Saved",
-    "saveRetry": "We will save this with your next answer."
+    "saveRetry": "We will save this with your next answer.",
+    "ctaSticky": "Get your free quote",
+    "ctaReassure": "No obligation. A reply within 24 hours.",
+    "ctaInlineTitle": "What would your trip cost?",
+    "ctaInlineBody": "Send your dates and group size and a specialist in Arusha will price this exact trip for you, with no obligation."
   }
 }

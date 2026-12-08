@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -5,9 +6,17 @@ import { Link } from "@/i18n/navigation";
 import { buildAlternates } from "@/lib/seo";
 import { JsonLd, getArticleJsonLd, getFAQJsonLd, getBreadcrumbJsonLd, localeUrl } from "@/lib/jsonld";
 import { getPost, coverGrad, type Block } from "@/content/blog";
+import { InlineQuoteCta, StickyQuoteCta } from "@/components/lead/QuoteCta";
 
 const SERIF = "var(--font-source-serif), Georgia, serif";
 const WHATSAPP = "https://wa.me/255786345408";
+
+/*
+ * The one article the ads point at. Five of the thirty-two ad landings in the last fortnight
+ * were this page, and a reader who has just added up park fees is the readiest audience the
+ * site has for a quote.
+ */
+const PRICING_ARTICLE = "how-much-tanzania-safari-cost";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }): Promise<Metadata> {
   const { locale, slug } = await params;
@@ -64,6 +73,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ local
     { name: post.title, url: localeUrl(locale, `/blog/${slug}`) },
   ]);
 
+  const priceListAt = post.body.findIndex(
+    (b) => b.type === "ul" && b.items.some((item) => /(USD|EUR|\$|€)\s?\d/.test(item)),
+  );
+
   return (
     <div style={{ fontFamily: "var(--font-inter), Inter, system-ui, sans-serif", background: "linear-gradient(175deg,#faf8f5,#f1ece3 150%)", color: "#4a3f34", minHeight: "100vh" }}>
       <JsonLd data={getArticleJsonLd({ locale, slug, title: post.title, description: post.excerpt, datePublished: post.date, author: post.author })} />
@@ -85,10 +98,24 @@ export default async function BlogPostPage({ params }: { params: Promise<{ local
         </div>
       </header>
 
+      {/*
+        * The quote offer, right after the figures that prompt the question.
+        *
+        * `priceListAt` is the first list in the body that quotes money, which in the pricing
+        * article is the table of park fees - the moment a reader first thinks "so what would
+        * mine cost". Found by shape rather than by index because the body is edited in the
+        * panel, and a hardcoded position would silently drift to the middle of a paragraph.
+        * Nothing matches on an article with no prices in it, and then nothing is inserted.
+        */}
       <main style={{ maxWidth: 720, margin: "0 auto", padding: "clamp(32px,5vw,52px) clamp(18px,5vw,56px) 0" }}>
         <article>
           <p style={{ fontFamily: SERIF, color: "#5a1e03", fontSize: "clamp(18px,2.2vw,22px)", lineHeight: 1.5, margin: "0 0 28px" }}>{post.excerpt}</p>
-          {post.body.map(renderBlock)}
+          {post.body.map((block, i) => (
+            <Fragment key={i}>
+              {renderBlock(block, i)}
+              {i === priceListAt && <InlineQuoteCta />}
+            </Fragment>
+          ))}
         </article>
 
         {/* FAQ */}
@@ -122,6 +149,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ local
           </div>
         </div>
       </section>
+      {slug === PRICING_ARTICLE && <StickyQuoteCta />}
     </div>
   );
 }

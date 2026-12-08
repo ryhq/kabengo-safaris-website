@@ -1123,6 +1123,10 @@
     "budgetUltra": "Le nec plus ultra",
     "tripAdventure": "Quelque chose de plus actif",
     "saved": "Enregistré",
-    "saveRetry": "Nous enregistrerons ceci avec votre prochaine réponse."
+    "saveRetry": "Nous enregistrerons ceci avec votre prochaine réponse.",
+    "ctaSticky": "Obtenez votre devis gratuit",
+    "ctaReassure": "Sans engagement. Réponse sous 24 heures.",
+    "ctaInlineTitle": "Combien coûterait votre voyage ?",
+    "ctaInlineBody": "Envoyez vos dates et la taille du groupe, et un spécialiste à Arusha chiffrera ce voyage pour vous, sans engagement."
   }
 }

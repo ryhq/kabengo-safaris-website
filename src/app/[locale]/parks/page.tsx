@@ -4,6 +4,7 @@ import { PAGE_SIZE, VALID_PARK_TYPES, namedItems, parseText, topTags } from "@/l
 import { JsonLd, getItemListJsonLd } from "@/lib/jsonld";
 import CatalogueIndex from "@/components/seo/CatalogueIndex";
 import ParksClient from "./ParksClient";
+import { StickyQuoteCta } from "@/components/lead/QuoteCta";
 
 /*
  * The server half of the parks hub.
@@ -91,6 +92,7 @@ export default async function ParksPage({
           serif="var(--font-source-serif), Georgia, serif"
         />
       </ParksClient>
+      <StickyQuoteCta />
     </>
   );
 }

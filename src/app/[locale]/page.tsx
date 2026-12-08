@@ -10,6 +10,7 @@ import ExploreSection from "@/components/sections/ExploreSection";
 import GuestReviewsSection from "@/components/sections/GuestReviewsSection";
 import CTASection from "@/components/sections/CTASection";
 import WhyChooseUsSection from "@/components/sections/WhyChooseUsSection";
+import { StickyQuoteCta } from "@/components/lead/QuoteCta";
 
 export async function generateMetadata({
   params,
@@ -57,6 +58,7 @@ export default async function HomePage({
       <WhyChooseUsSection />
       <GuestReviewsSection />
       <CTASection />
+      <StickyQuoteCta />
     </>
   );
 }

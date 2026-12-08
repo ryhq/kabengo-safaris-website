@@ -14,6 +14,7 @@ import { useDebounce } from "@/lib/useDebounce";
 import { apiClient } from "@/lib/api";
 import type { Itinerary } from "@/types";
 import { StarRating } from "@/components/ui/Glyphs";
+import { StickyQuoteCta } from "@/components/lead/QuoteCta";
 
 const PAGE_SIZE = 9;
 const SERIF = "var(--font-source-serif), Georgia, serif";
@@ -407,6 +408,7 @@ export default function SafarisPage() {
           </div>
         </div>
       </section>
+      <StickyQuoteCta />
     </>
   );
 }

@@ -161,15 +161,34 @@ function tagsFromUrl(params: URLSearchParams) {
     }
   }
 
+  /*
+   * Google Ads tags its own arrivals twice over.
+   *
+   * Alongside the click id it appends gad_source and gad_campaignid, and those survive in
+   * places the click id does not - Safari and several in-app browsers strip or never receive
+   * gclid, and an ad click then arrives looking exactly like somebody typing the address in.
+   * The server reads a channel from source and medium and never sees the raw query, so the
+   * translation has to happen here.
+   *
+   * Only ever filled in where the campaign's own utm tag is missing. A real utm_source is the
+   * campaign saying what it is; this is a guess from the shape of the URL, and a guess must not
+   * overwrite an answer.
+   */
+  const paidByGoogleTag = Boolean(params.get("gad_source") || params.get("gad_campaignid"));
+
   return {
     /*
      * utm_source is the tag we ask campaigns to set. `ref` is the fallback because
      * directories, partner sites and several newsletter tools use that instead, and a
      * lead tagged the other way is still a tagged lead.
      */
-    source: cap(params.get("utm_source") ?? params.get("ref"), LIMITS.source),
-    medium: cap(params.get("utm_medium"), LIMITS.medium),
-    campaign: cap(params.get("utm_campaign"), LIMITS.campaign),
+    source: cap(
+      params.get("utm_source") ?? params.get("ref") ?? (paidByGoogleTag ? "google" : null),
+      LIMITS.source,
+    ),
+    /* "cpc" because that is the medium the channel rule already reads as paid search. */
+    medium: cap(params.get("utm_medium") ?? (paidByGoogleTag ? "cpc" : null), LIMITS.medium),
+    campaign: cap(params.get("utm_campaign") ?? params.get("gad_campaignid"), LIMITS.campaign),
     content: cap(params.get("utm_content"), LIMITS.content),
     term: cap(params.get("utm_term"), LIMITS.term),
     clickId,

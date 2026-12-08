@@ -1123,6 +1123,10 @@
     "budgetUltra": "Bora kabisa",
     "tripAdventure": "Kitu chenye shughuli zaidi",
     "saved": "Imehifadhiwa",
-    "saveRetry": "Tutahifadhi hii na jibu lako linalofuata."
+    "saveRetry": "Tutahifadhi hii na jibu lako linalofuata.",
+    "ctaSticky": "Pata nukuu yako bila malipo",
+    "ctaReassure": "Bila sharti lolote. Jibu ndani ya saa 24.",
+    "ctaInlineTitle": "Safari yako ingegharimu kiasi gani?",
+    "ctaInlineBody": "Tutumie tarehe zako na idadi ya watu, na mtaalamu wa Arusha atakupangia bei ya safari hii hasa, bila sharti lolote."
   }
 }
