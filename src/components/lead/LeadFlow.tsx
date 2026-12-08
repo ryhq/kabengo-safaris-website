@@ -21,7 +21,7 @@
  * already saved.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
@@ -72,6 +72,16 @@ const LAST = STEPS.length - 1;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/* Marks rather than placeholders or types: copy is translated into nine languages. */
+const FIRST_NAME_FIELD = "data-lead-first-name";
+const EMAIL_FIELD = "data-lead-email";
+
+/** What a box holds right now, server rendered or typed, and "" anywhere there is no DOM. */
+const fieldValue = (mark: string): string => {
+  if (typeof document === "undefined") return "";
+  return document.querySelector<HTMLInputElement>(`[${mark}]`)?.value ?? "";
+};
+
 export default function LeadFlow() {
   const t = useTranslations("lead");
   const params = useSearchParams();
@@ -89,8 +99,23 @@ export default function LeadFlow() {
   const [saveState, setSaveState] = useState<"saving" | "saved" | "failed" | null>(null);
 
   /* Step 1 */
-  const [firstName, setFirstName] = useState("");
-  const [email, setEmail] = useState("");
+  /*
+   * Seeded from the boxes themselves, not from "".
+   *
+   * Step 1 is server rendered and the name field carries autofocus, so on a phone the keyboard
+   * is up and the visitor is typing about two seconds in - while React is still parsing. Those
+   * inputs are controlled, so when hydration committed it wrote the empty initial state over
+   * whatever they had typed. The name went blank, `contactReady` read that empty state, and
+   * Next stayed disabled for good: a filled email, an empty name box they had just typed into,
+   * and a dead button, with nothing on screen saying to type it again.
+   *
+   * The lazy initialiser runs during the hydration render, before React commits and before it
+   * syncs any value, so this reads what is actually in the box at the last moment it is still
+   * theirs. Adopting it afterwards in an effect would be too late - by then React has already
+   * written over it.
+   */
+  const [firstName, setFirstName] = useState(() => fieldValue(FIRST_NAME_FIELD));
+  const [email, setEmail] = useState(() => fieldValue(EMAIL_FIELD));
   /** Hidden from people, irresistible to scripts. */
   const [website, setWebsite] = useState("");
 
@@ -149,7 +174,36 @@ export default function LeadFlow() {
     trackLeadStep(step + 1, STEPS[step]);
   }, [step]);
 
-  const contactReady = firstName.trim().length > 0 && EMAIL.test(email.trim());
+  /*
+   * A second chance at the same thing.
+   *
+   * The initialiser above reads the boxes during the hydration render. A keystroke that lands
+   * after that read but before the commit would still be written over, and this catches it: a
+   * layout effect runs as soon as React has committed and before the browser paints, so the
+   * visitor never sees the field go empty. Only ever adopts, never clears - once somebody is
+   * typing for real, onChange owns the value.
+   */
+  useLayoutEffect(() => {
+    const typedName = fieldValue(FIRST_NAME_FIELD);
+    const typedMail = fieldValue(EMAIL_FIELD);
+    if (typedName) setFirstName((held) => (held ? held : typedName));
+    if (typedMail) setEmail((held) => (held ? held : typedMail));
+  }, []);
+
+  /*
+   * Readiness is read off the boxes, with state as the fallback - never the other way round.
+   *
+   * What disables Next has to agree with what the visitor can see, because they cannot act on
+   * a disagreement: a name sitting in the box while the button insists there is no name is a
+   * form that looks broken and gives no way out. Whatever the two inputs contain is the truth,
+   * and this re-reads it on every render rather than trusting that state kept up.
+   */
+  const contactValues = () => ({
+    name: fieldValue(FIRST_NAME_FIELD) || firstName,
+    mail: fieldValue(EMAIL_FIELD) || email,
+  });
+  const { name: visibleName, mail: visibleMail } = contactValues();
+  const contactReady = visibleName.trim().length > 0 && EMAIL.test(visibleMail.trim());
 
   /*
    * Once the lead exists, every change saves itself.
@@ -188,8 +242,20 @@ export default function LeadFlow() {
     setError("");
 
     if (step === 0) {
+      /*
+       * Send what is on screen, for the same reason the button reads it.
+       *
+       * Now that Next can be enabled by what the boxes contain, the payload has to come from
+       * there too. Taking it from state instead would let a visitor press an enabled button
+       * and post an empty firstName, which the API rejects - trading a dead button for a
+       * failed save is not a fix.
+       */
+      const { name: typedName, mail: typedMail } = contactValues();
+      if (typedName !== firstName) setFirstName(typedName);
+      if (typedMail !== email) setEmail(typedMail);
+
       if (!contactReady) {
-        setError(!firstName.trim() ? t("errName") : t("errEmail"));
+        setError(!typedName.trim() ? t("errName") : t("errEmail"));
         return;
       }
       if (!started.current) {
@@ -199,9 +265,15 @@ export default function LeadFlow() {
          * conversion fires, so setting it afterwards hands Google nothing. Only when
          * ad_user_data is granted - a refusal means Google discards it anyway.
          */
-        setEnhancedConversionData(email, hasAdUserDataConsent());
+        setEnhancedConversionData(typedMail, hasAdUserDataConsent());
         /* Not awaited. startLead is idempotent and everything after it queues behind it. */
-        void startLead({ ...answers(), step: 1, website }).then((token) => {
+        void startLead({
+          ...answers(),
+          firstName: typedName.trim(),
+          email: typedMail.trim(),
+          step: 1,
+          website,
+        }).then((token) => {
           const code = leadReference();
           if (token) trackLeadCaptured(code);
           setReference(code);
@@ -293,6 +365,7 @@ export default function LeadFlow() {
                   <Field label={t("firstName")} required>
                     <input
                       autoFocus
+                      {...{ [FIRST_NAME_FIELD]: "" }}
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                       placeholder={t("firstNamePlaceholder")}
@@ -304,6 +377,7 @@ export default function LeadFlow() {
                     <input
                       type="email"
                       inputMode="email"
+                      {...{ [EMAIL_FIELD]: "" }}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && contactReady && saveAndAdvance()}
