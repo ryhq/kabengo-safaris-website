@@ -1128,5 +1128,19 @@
     "ctaReassure": "Unverbindlich. Antwort innerhalb von 24 Stunden.",
     "ctaInlineTitle": "Was würde Ihre Reise kosten?",
     "ctaInlineBody": "Senden Sie uns Ihre Daten und Gruppengröße, und ein Spezialist in Arusha berechnet genau diese Reise für Sie, unverbindlich."
+  },
+  "unsubscribe": {
+    "metaTitle": "Abmelden",
+    "title": "Von unserer Mailingliste abmelden",
+    "lead": "Klicken Sie auf die Schaltfläche, und wir schreiben nicht mehr an {email}.",
+    "button": "Abmelden",
+    "working": "Einen Moment...",
+    "doneTitle": "Sie wurden entfernt",
+    "done": "Wir schreiben nicht mehr an {email}.",
+    "calmTitle": "Hier ist nichts zu tun",
+    "calm": "Hier ist nichts zu tun. Wenn Sie darum gebeten haben, aus unserem Verteiler entfernt zu werden, ist das erledigt.",
+    "slowDown": "Zu viele Versuche. Bitte warten Sie eine Minute und versuchen Sie es erneut.",
+    "unavailable": "Wir konnten diesen Link gerade nicht prüfen. Bitte versuchen Sie es in einigen Minuten erneut.",
+    "privacy": "Wie wir mit Ihren Daten umgehen"
   }
 }

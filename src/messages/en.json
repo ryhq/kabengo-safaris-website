@@ -1126,5 +1126,19 @@
     "ctaReassure": "No obligation. A reply within 24 hours.",
     "ctaInlineTitle": "What would your trip cost?",
     "ctaInlineBody": "Send your dates and group size and a specialist in Arusha will price this exact trip for you, with no obligation."
+  },
+  "unsubscribe": {
+    "metaTitle": "Unsubscribe",
+    "title": "Leave our mailing list",
+    "lead": "Press the button and we will stop writing to {email}.",
+    "button": "Unsubscribe",
+    "working": "One moment...",
+    "doneTitle": "You have been removed",
+    "done": "We will not write to {email} again.",
+    "calmTitle": "Nothing to do here",
+    "calm": "There is nothing to do here. If you asked to be removed from our mailing, that is done.",
+    "slowDown": "Too many attempts. Please wait a minute and try again.",
+    "unavailable": "We could not check this link just now. Please try again in a few minutes.",
+    "privacy": "How we handle your details"
   }
 }

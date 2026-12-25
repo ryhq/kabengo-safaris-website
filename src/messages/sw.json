@@ -1128,5 +1128,19 @@
     "ctaReassure": "Bila sharti lolote. Jibu ndani ya saa 24.",
     "ctaInlineTitle": "Safari yako ingegharimu kiasi gani?",
     "ctaInlineBody": "Tutumie tarehe zako na idadi ya watu, na mtaalamu wa Arusha atakupangia bei ya safari hii hasa, bila sharti lolote."
+  },
+  "unsubscribe": {
+    "metaTitle": "Jiondoe",
+    "title": "Jiondoe kwenye orodha yetu ya barua",
+    "lead": "Bonyeza kitufe na hatutaandikia {email} tena.",
+    "button": "Jiondoe",
+    "working": "Subiri kidogo...",
+    "doneTitle": "Umeondolewa",
+    "done": "Hatutaandikia {email} tena.",
+    "calmTitle": "Hakuna cha kufanya hapa",
+    "calm": "Hakuna cha kufanya hapa. Ikiwa uliomba kuondolewa kwenye orodha yetu ya barua, hilo limefanyika.",
+    "slowDown": "Majaribio mengi mno. Tafadhali subiri dakika moja kisha ujaribu tena.",
+    "unavailable": "Hatukuweza kukagua kiungo hiki sasa hivi. Tafadhali jaribu tena baada ya dakika chache.",
+    "privacy": "Jinsi tunavyoshughulikia taarifa zako"
   }
 }

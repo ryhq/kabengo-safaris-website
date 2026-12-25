@@ -1128,5 +1128,19 @@
     "ctaReassure": "Sin compromiso. Respuesta en 24 horas.",
     "ctaInlineTitle": "¿Cuánto costaría tu viaje?",
     "ctaInlineBody": "Envíanos tus fechas y el tamaño del grupo y un especialista en Arusha calculará el precio de este viaje, sin compromiso."
+  },
+  "unsubscribe": {
+    "metaTitle": "Darse de baja",
+    "title": "Darse de baja de nuestra lista",
+    "lead": "Pulse el botón y dejaremos de escribir a {email}.",
+    "button": "Darse de baja",
+    "working": "Un momento...",
+    "doneTitle": "Se le ha dado de baja",
+    "done": "No volveremos a escribir a {email}.",
+    "calmTitle": "Nada que hacer aquí",
+    "calm": "No hay nada que hacer aquí. Si pidió que le quitáramos de nuestra lista, ya está hecho.",
+    "slowDown": "Demasiados intentos. Espere un minuto y vuelva a intentarlo.",
+    "unavailable": "No hemos podido comprobar este enlace ahora. Inténtelo de nuevo en unos minutos.",
+    "privacy": "Cómo tratamos sus datos"
   }
 }
